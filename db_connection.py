@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from decimal import Decimal
 import pymysql
 import pandas as pd
 
@@ -29,10 +30,9 @@ def get_connection():
         cursorclass=pymysql.cursors.DictCursor,
         charset="utf8mb4",
         connect_timeout=10,
-        ssl={"ssl":{}}
     )
     if use_ssl:
-        kwargs["ssl"] = {"ssl": {}}   # enable TLS with default context
+        kwargs["ssl"] = {"ssl": {}}
     return pymysql.connect(**kwargs)
 
 
@@ -40,11 +40,23 @@ def fetch_df(sql, params=None):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute(sql) if params is None else cur.execute(sql, params)
+            if params is None:
+                cur.execute(sql)
+            else:
+                cur.execute(sql, params)
             if cur.description is None:
                 return pd.DataFrame()
             cols = [d[0] for d in cur.description]
-            return pd.DataFrame(cur.fetchall(), columns=cols)
+            rows = cur.fetchall()
+            df = pd.DataFrame(rows, columns=cols)
+
+            # Convert MySQL Decimal columns to float so charts scale properly
+            for col in df.columns:
+                non_null = df[col].dropna()
+                if len(non_null) > 0 and isinstance(non_null.iloc[0], Decimal):
+                    df[col] = df[col].astype(float)
+
+            return df
     finally:
         conn.close()
 
@@ -53,7 +65,10 @@ def fetch_one(sql, params=None):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute(sql) if params is None else cur.execute(sql, params)
+            if params is None:
+                cur.execute(sql)
+            else:
+                cur.execute(sql, params)
             return cur.fetchone()
     finally:
         conn.close()
@@ -63,7 +78,10 @@ def execute(sql, params=None):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute(sql) if params is None else cur.execute(sql, params)
+            if params is None:
+                cur.execute(sql)
+            else:
+                cur.execute(sql, params)
             n = cur.rowcount
         conn.commit()
         return n
