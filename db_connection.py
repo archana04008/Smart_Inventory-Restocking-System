@@ -29,6 +29,7 @@ def get_connection():
         cursorclass=pymysql.cursors.DictCursor,
         charset="utf8mb4",
         connect_timeout=10,
+        ssl={"ssl":{}}
     )
     if use_ssl:
         kwargs["ssl"] = {"ssl": {}}   # enable TLS with default context
