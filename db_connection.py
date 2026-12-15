@@ -11,7 +11,7 @@ except Exception:
 
 try:
     import streamlit as st
-    for _k in ("DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD"):
+    for _k in ("DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD", "DB_SSL"):
         if _k in st.secrets and not os.getenv(_k):
             os.environ[_k] = str(st.secrets[_k])
 except Exception:
@@ -19,7 +19,8 @@ except Exception:
 
 
 def get_connection():
-    return pymysql.connect(
+    use_ssl = os.getenv("DB_SSL", "true").lower() in ("1", "true", "yes")
+    kwargs = dict(
         host=os.getenv("DB_HOST", "localhost"),
         port=int(os.getenv("DB_PORT", 3306)),
         user=os.getenv("DB_USER", "root"),
@@ -27,23 +28,22 @@ def get_connection():
         database=os.getenv("DB_NAME", "smart_inventory"),
         cursorclass=pymysql.cursors.DictCursor,
         charset="utf8mb4",
-        connect_timeout=5
+        connect_timeout=10,
     )
+    if use_ssl:
+        kwargs["ssl"] = {"ssl": {}}   # enable TLS with default context
+    return pymysql.connect(**kwargs)
 
 
 def fetch_df(sql, params=None):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            if params is None:
-                cur.execute(sql)
-            else:
-                cur.execute(sql, params)
+            cur.execute(sql) if params is None else cur.execute(sql, params)
             if cur.description is None:
                 return pd.DataFrame()
             cols = [d[0] for d in cur.description]
-            rows = cur.fetchall()
-            return pd.DataFrame(rows, columns=cols)
+            return pd.DataFrame(cur.fetchall(), columns=cols)
     finally:
         conn.close()
 
@@ -52,10 +52,7 @@ def fetch_one(sql, params=None):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            if params is None:
-                cur.execute(sql)
-            else:
-                cur.execute(sql, params)
+            cur.execute(sql) if params is None else cur.execute(sql, params)
             return cur.fetchone()
     finally:
         conn.close()
@@ -65,10 +62,7 @@ def execute(sql, params=None):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            if params is None:
-                cur.execute(sql)
-            else:
-                cur.execute(sql, params)
+            cur.execute(sql) if params is None else cur.execute(sql, params)
             n = cur.rowcount
         conn.commit()
         return n
