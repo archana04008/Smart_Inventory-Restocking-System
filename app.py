@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import streamlit as st
 from datetime import datetime
 import base64
@@ -1093,5 +1092,4 @@ elif st.session_state.role == "customer":
             st.markdown(f"### **Lifetime Spend: ₹{hist['total_paid'].sum():,.2f}**")
             st.download_button("⬇️ Download Receipts", display_hist.to_csv(index=False), "my_receipts.csv", "text/csv")
         else:
->>>>>>> 5c1fdb361d14d4ba15db703a486c6a1223bf136d
             st.info("No purchases yet.")
