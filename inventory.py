@@ -1,4 +1,4 @@
-<<<<<<< HEAD
+
 from datetime import date, timedelta
 from db_connection import get_connection, fetch_df, fetch_one
 
@@ -124,7 +124,7 @@ def get_dead_stock(days=45):
         ) r ON r.product_id = ls.product_id AND r.store_id = ls.store_id
         WHERE ls.current_stock > 0 AND r.product_id IS NULL 
         ORDER BY ls.current_stock DESC
-=======
+
 from datetime import date, timedelta
 from db_connection import get_connection, fetch_df, fetch_one
 
@@ -250,5 +250,4 @@ def get_dead_stock(days=45):
         ) r ON r.product_id = ls.product_id AND r.store_id = ls.store_id
         WHERE ls.current_stock > 0 AND r.product_id IS NULL 
         ORDER BY ls.current_stock DESC
->>>>>>> 5c1fdb361d14d4ba15db703a486c6a1223bf136d
     """, (days,))
