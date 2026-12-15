@@ -1,72 +1,79 @@
-<<<<<<< HEAD
 import os
 from pathlib import Path
 import pymysql
 import pandas as pd
-from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).resolve().parent / ".env")
+try:
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
+except Exception:
+    pass
+
+try:
+    import streamlit as st
+    for _k in ("DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD"):
+        if _k in st.secrets and not os.getenv(_k):
+            os.environ[_k] = str(st.secrets[_k])
+except Exception:
+    pass
+
 
 def get_connection():
     return pymysql.connect(
         host=os.getenv("DB_HOST", "localhost"),
         port=int(os.getenv("DB_PORT", 3306)),
         user=os.getenv("DB_USER", "root"),
-        password=os.getenv("DB_PASSWORD", ""),
+        password=os.getenv("DB_PASSWORD") or "",
         database=os.getenv("DB_NAME", "smart_inventory"),
-        cursorclass=pymysql.cursors.DictCursor
+        cursorclass=pymysql.cursors.DictCursor,
+        charset="utf8mb4",
+        connect_timeout=5
     )
 
-def fetch_df(sql, params=None):
-    with get_connection() as conn:
-        return pd.read_sql(sql, conn, params=params)
-
-def fetch_one(sql, params=None):
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(sql, params)
-            return cur.fetchone()
-
-def execute(sql, params=None):
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(sql, params)
-            n = cur.rowcount
-            conn.commit()
-=======
-import os
-from pathlib import Path
-import pymysql
-import pandas as pd
-from dotenv import load_dotenv
-
-load_dotenv(Path(__file__).resolve().parent / ".env")
-
-def get_connection():
-    return pymysql.connect(
-        host=os.getenv("DB_HOST", "localhost"),
-        port=int(os.getenv("DB_PORT", 3306)), # Default MySQL port
-        user=os.getenv("DB_USER", "root"),
-        password=os.getenv("DB_PASSWORD", ""),
-        database=os.getenv("DB_NAME", "smart_inventory"),
-        cursorclass=pymysql.cursors.DictCursor
-    )
 
 def fetch_df(sql, params=None):
-    with get_connection() as conn:
-        return pd.read_sql(sql, conn, params=params)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            if params is None:
+                cur.execute(sql)
+            else:
+                cur.execute(sql, params)
+            if cur.description is None:
+                return pd.DataFrame()
+            cols = [d[0] for d in cur.description]
+            rows = cur.fetchall()
+            return pd.DataFrame(rows, columns=cols)
+    finally:
+        conn.close()
+
 
 def fetch_one(sql, params=None):
-    with get_connection() as conn:
+    conn = get_connection()
+    try:
         with conn.cursor() as cur:
-            cur.execute(sql, params)
+            if params is None:
+                cur.execute(sql)
+            else:
+                cur.execute(sql, params)
             return cur.fetchone()
+    finally:
+        conn.close()
+
 
 def execute(sql, params=None):
-    with get_connection() as conn:
+    conn = get_connection()
+    try:
         with conn.cursor() as cur:
-            cur.execute(sql, params)
+            if params is None:
+                cur.execute(sql)
+            else:
+                cur.execute(sql, params)
             n = cur.rowcount
-            conn.commit()
->>>>>>> 5c1fdb361d14d4ba15db703a486c6a1223bf136d
-            return n
+        conn.commit()
+        return n
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
